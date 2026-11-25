@@ -5,6 +5,6 @@ from . import views
 app_name = 'prediction'
 
 urlpatterns = [
-    path('', views.home, name='home'),
+    path('', views.diabetes, name='diabetes-home'),
     path('diabetes/', views.diabetes, name='diabetes'),
 ]

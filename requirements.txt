@@ -1,5 +1,6 @@
 Django>=5.2,<6.1
 scikit-learn>=1.7,<1.9
+xgboost-cpu==3.4.1
 pandas>=2.3,<3.0
 numpy>=2.3,<3.0
 joblib>=1.5,<2.0

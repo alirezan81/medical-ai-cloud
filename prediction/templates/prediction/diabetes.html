@@ -4,52 +4,158 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ابزار آموزشی پیش‌بینی دیابت بر پایه مدل یادگیری ماشین">
-  <title>پیش‌بینی دیابت</title>
+  <meta name="description" content="ابزار آموزشی مقایسه سه روش پیش‌بینی دیابت">
+  <title>پیش‌بینی خطر دیابت</title>
   <link rel="stylesheet" href="{% static 'prediction/styles.css' %}">
 </head>
 <body>
   <main class="page-shell">
-    <nav class="model-nav" aria-label="انتخاب مدل">
-      <a href="{% url 'prediction:home' %}">پیش‌بینی بیماری قلبی</a>
-      <a class="active" href="{% url 'prediction:diabetes' %}" aria-current="page">پیش‌بینی خطر دیابت</a>
-    </nav>
     <header class="hero">
       <span class="eyebrow">پروژه محاسبات ابری</span>
-      <h1>ارزیابی خطر دیابت</h1>
-      <p>مشخصات زیر را وارد کنید تا مدل یادگیری ماشین نتیجه‌ای تخمینی ارائه دهد.</p>
+      <h1>پیش‌بینی خطر دیابت</h1>
+      <p>یک روش را انتخاب کنید، نتیجه ارزیابی آن را ببینید و اطلاعات را برای پیش‌بینی وارد کنید.</p>
     </header>
 
+    {% if error %}
+      <section class="result-card result-card--error" role="alert">
+        <h2>امکان انجام پیش‌بینی نیست</h2>
+        <p>{{ error }}</p>
+      </section>
+    {% endif %}
     {% if result %}
       <section class="result-card" aria-live="polite">
-        <h2>نتیجه ارزیابی</h2>
+        <h2>نتیجه پیش‌بینی</h2>
         <p>{{ result }}</p>
-        <small>این خروجی صرفاً آموزشی است و تشخیص پزشکی محسوب نمی‌شود. برای تفسیر نتایج با پزشک مشورت کنید.</small>
+        <small>این نتیجه فقط برای ورودی همین فرم است و با گزارش ارزیابی جداگانه تفاوت دارد.</small>
       </section>
     {% endif %}
 
-    <section class="form-card">
+    <section class="statistics-section" aria-labelledby="statistics-title">
       <div class="section-heading">
-        <h2>اطلاعات مورد نیاز</h2>
-        <p>همه فیلدها الزامی هستند. مقادیر کددار مطابق کدگذاری مجموعه داده دریافت می‌شوند.</p>
+        <h2 id="statistics-title">آمار داده‌های مورد استفاده</h2>
+        <p>آمار مربوط به نمونه نهایی و همان بخش‌هایی است که برای آموزش و آزمون استفاده شده‌اند.</p>
       </div>
-      {% if form.non_field_errors %}<div class="error-summary">{{ form.non_field_errors }}</div>{% endif %}
-      <form method="post" novalidate>
-        {% csrf_token %}
+      <div class="statistics-grid">
+        {% for item in dataset_statistics %}
+          <article class="stat-card">
+            <span>{{ item.label }}</span>
+            <strong>{{ item.value }}</strong>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="subset-grid">
+        {% for subset in subset_statistics %}
+          <article class="subset-card">
+            <h3>{{ subset.title }}</h3>
+            {% for class_item in subset.classes %}
+              <div class="subset-row">
+                <div class="subset-label">
+                  <span>{{ class_item.label }}</span>
+                  <strong>{{ class_item.value }}</strong>
+                </div>
+                <div class="distribution-track" aria-hidden="true">
+                  <span class="distribution-fill{% if forloop.counter == 2 %} distribution-fill--diabetes{% endif %}" style="width: {{ class_item.percentage }}%"></span>
+                </div>
+              </div>
+            {% endfor %}
+          </article>
+        {% endfor %}
+      </div>
+      <p class="notice notice--comparison">برای مقایسه منصفانه، هر سه مدل با داده‌های آموزشی یکسان آموزش دیده‌اند و روی دقیقاً همان ۴۰۰۰ نمونه آزمایشی ارزیابی شده‌اند.</p>
+      <p class="notice notice--limitation">نمونه مورد استفاده برای ارزیابی شامل ۶۰ درصد افراد بدون دیابت و ۴۰ درصد افراد دارای دیابت است. بنابراین نتایج این آزمایش لزوماً نشان‌دهنده عملکرد مدل در جمعیت عمومی نیست.</p>
+    </section>
+
+    <form method="post" novalidate class="prediction-workflow">
+      {% csrf_token %}
+      <input type="hidden" name="selected_model" value="{{ selected_model_id }}">
+
+      <section class="report-section" aria-labelledby="report-title">
+        <div class="section-heading">
+          <h2 id="report-title">گزارش ارزیابی روش‌ها</h2>
+          <p>برای مشاهده گزارش هر روش، زبانه آن را انتخاب کنید.</p>
+        </div>
+        <div class="algorithm-tabs" role="tablist" aria-label="انتخاب روش پیش‌بینی">
+          {% for report in model_reports %}
+            <button
+              class="algorithm-tab{% if report.selected %} algorithm-tab--active{% endif %}"
+              type="submit"
+              name="select_model"
+              value="{{ report.id }}"
+              role="tab"
+              aria-selected="{% if report.selected %}true{% else %}false{% endif %}"
+              aria-controls="report-{{ report.id }}"
+              id="tab-{{ report.id }}"
+            >{{ report.name }}</button>
+          {% endfor %}
+        </div>
+
+        {% for report in model_reports %}
+          <section class="model-report{% if report.selected %} model-report--active{% endif %}" id="report-{{ report.id }}" role="tabpanel" aria-labelledby="tab-{{ report.id }}"{% if not report.selected %} hidden{% endif %}>
+            <h3 class="report-model-name">{{ report.name }}</h3>
+            <div class="metric-grid">
+              {% for metric in report.metrics %}
+                <article class="metric-card">
+                  <h4>{{ metric.label }}</h4>
+                  <strong>{{ metric.value }}</strong>
+                  <p>{{ metric.explanation }}</p>
+                </article>
+              {% endfor %}
+            </div>
+
+            <section class="matrix-section" aria-label="ماتریس اغتشاش {{ report.name }}">
+              <h3>ماتریس اغتشاش</h3>
+              <div class="matrix-scroll">
+                <table class="confusion-matrix">
+                  <caption>نتیجه ارزیابی {{ report.name }}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">وضعیت واقعی</th>
+                      <th scope="col">پیش‌بینی: بدون دیابت</th>
+                      <th scope="col">پیش‌بینی: دارای دیابت</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in report.matrix %}
+                      <tr>
+                        <th scope="row">{{ row.label }}</th>
+                        {% for cell in row.cells %}
+                          <td class="matrix-cell matrix-cell--{{ cell.kind }}">
+                            <strong>{{ cell.value }}</strong>
+                            <span>{{ cell.description }}</span>
+                          </td>
+                        {% endfor %}
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              <p class="matrix-explanation">این جدول نشان می‌دهد مدل در ۴۰۰۰ نمونه آزمایشی، چند مورد را درست یا اشتباه تشخیص داده است.</p>
+            </section>
+          </section>
+        {% endfor %}
+      </section>
+
+      <section class="form-card">
+        <div class="section-heading">
+          <h2>اطلاعات مورد نیاز</h2>
+          <p>همه فیلدها الزامی هستند. مقادیر کددار مطابق کدگذاری مجموعه داده دریافت می‌شوند.</p>
+        </div>
+        {% if form.non_field_errors %}<div class="error-summary">{{ form.non_field_errors }}</div>{% endif %}
         <div class="form-grid">
           {% for field in form %}
             <div class="field{% if field.errors %} field-invalid{% endif %}">
               <label for="{{ field.id_for_label }}">{{ field.label }}</label>
               {{ field }}
               {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-              {% for error in field.errors %}<small class="error">{{ error }}</small>{% endfor %}
+              {% for field_error in field.errors %}<small class="error">{{ field_error }}</small>{% endfor %}
             </div>
           {% endfor %}
         </div>
-        <button type="submit">محاسبه نتیجه</button>
-      </form>
-    </section>
-    <footer>این ابزار جایگزین معاینه، آزمایش یا نظر متخصص پزشکی نیست.</footer>
+        <button class="predict-button" type="submit" name="action" value="predict">پیش‌بینی با روش انتخاب‌شده</button>
+      </section>
+    </form>
+
+    <footer>این سامانه با هدف آموزشی و پژوهشی ساخته شده است و نتیجه آن جایگزین تشخیص یا نظر پزشک نیست.</footer>
   </main>
 </body>
 </html>
