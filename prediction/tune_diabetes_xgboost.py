@@ -28,9 +28,6 @@ PREDICTION_DIR = Path(__file__).resolve().parent
 SAMPLE_PATH = PREDICTION_DIR / "diabetes_sample_20000.csv"
 MODEL_PATH = PREDICTION_DIR / "diabetes_xgboost_model.joblib"
 RANDOM_FOREST_PATH = PREDICTION_DIR / "diabetes_model.joblib"
-HIST_GRADIENT_BOOSTING_PATH = (
-    PREDICTION_DIR / "diabetes_hist_gradient_boosting_model.joblib"
-)
 TARGET_COLUMN = "Diabetes_binary"
 FEATURE_NAMES = [
     "HighBP", "HighChol", "CholCheck", "BMI", "Smoker", "Stroke",
@@ -103,7 +100,6 @@ def print_cv_metrics(label, metrics):
 def main():
     initial_model_hash = file_sha256(MODEL_PATH)
     forest_hash = file_sha256(RANDOM_FOREST_PATH)
-    hist_hash = file_sha256(HIST_GRADIENT_BOOSTING_PATH)
 
     sample = pd.read_csv(SAMPLE_PATH)
     if sample.shape != (20000, 22):
@@ -262,9 +258,7 @@ def main():
 
     if file_sha256(RANDOM_FOREST_PATH) != forest_hash:
         raise RuntimeError("Random Forest model changed during XGBoost tuning.")
-    if file_sha256(HIST_GRADIENT_BOOSTING_PATH) != hist_hash:
-        raise RuntimeError("HistGradientBoosting model changed during XGBoost tuning.")
-    print("Random Forest and HistGradientBoosting model hashes unchanged.")
+    print("Random Forest model hash unchanged.")
 
 
 if __name__ == "__main__":

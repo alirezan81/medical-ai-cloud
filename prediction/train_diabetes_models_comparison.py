@@ -1,4 +1,4 @@
-"""Compare three diabetes classifiers on one fixed 20,000-row sample and split."""
+"""Compare diabetes classifiers on one fixed 20,000-row sample and split."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -7,7 +7,7 @@ from time import perf_counter
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
@@ -23,9 +23,6 @@ from xgboost import XGBClassifier
 PREDICTION_DIR = Path(__file__).resolve().parent
 SAMPLE_PATH = PREDICTION_DIR / "diabetes_sample_20000.csv"
 RANDOM_FOREST_PATH = PREDICTION_DIR / "diabetes_model.joblib"
-HIST_GRADIENT_BOOSTING_PATH = (
-    PREDICTION_DIR / "diabetes_hist_gradient_boosting_model.joblib"
-)
 XGBOOST_PATH = PREDICTION_DIR / "diabetes_xgboost_model.joblib"
 TARGET_COLUMN = "Diabetes_binary"
 FEATURE_NAMES = [
@@ -194,27 +191,6 @@ def main():
         random_forest_metrics,
         "Not measured (existing model; not retrained)",
     )
-
-    hist_model = HistGradientBoostingClassifier(
-        learning_rate=0.1,
-        max_iter=100,
-        max_leaf_nodes=31,
-        class_weight="balanced",
-        early_stopping=False,
-        random_state=42,
-    )
-    hist_start = perf_counter()
-    hist_model.fit(x_train, y_train)
-    hist_training_time = perf_counter() - hist_start
-    hist_metrics = get_metrics(hist_model, x_train, y_train, x_test, y_test)
-    joblib.dump(hist_model, HIST_GRADIENT_BOOSTING_PATH)
-    hist_reloaded = joblib.load(HIST_GRADIENT_BOOSTING_PATH)
-    verify_feature_order(hist_reloaded, "HistGradientBoostingClassifier")
-    if not np.array_equal(hist_metrics["test_predictions"], hist_reloaded.predict(x_test)):
-        raise RuntimeError("HistGradientBoosting predictions changed after save/reload.")
-    print_metrics("HistGradientBoostingClassifier", hist_metrics, f"{hist_training_time:.3f} seconds")
-    print(f"Reloaded model: {type(hist_reloaded).__name__}; feature order verified; predictions identical.")
-    print(f"Fitted training records: {len(x_train)}; saved to: {HIST_GRADIENT_BOOSTING_PATH}")
 
     scale_pos_weight = int((y_train == 0).sum()) / int((y_train == 1).sum())
     xgb_model = XGBClassifier(

@@ -16,6 +16,7 @@ DIABETES_FEATURE_NAMES = (
 )
 
 DEFAULT_MODEL_ID = 'random_forest'
+XGBOOST_DECISION_THRESHOLD = 0.50
 DIABETES_MODELS = {
     'random_forest': {
         'name': 'Random Forest',
@@ -34,26 +35,6 @@ DIABETES_MODELS = {
             {'label': 'واقعاً دارای دیابت', 'cells': (
                 {'value': '۳۱۰', 'description': 'مورد شناسایی‌نشده', 'kind': 'incorrect'},
                 {'value': '۱۲۹۰', 'description': 'تشخیص درست', 'kind': 'correct'},
-            )},
-        ),
-    },
-    'hist_gradient_boosting': {
-        'name': 'تقویت گرادیانی',
-        'path': Path(__file__).resolve().parent / 'diabetes_hist_gradient_boosting_model.joblib',
-        'metrics': (
-            {'label': 'درصد پیش‌بینی درست', 'explanation': 'چه درصدی از تمام نمونه‌های آزمایشی به‌درستی پیش‌بینی شده‌اند؟', 'value': '۷۴٫۷۸٪'},
-            {'label': 'درستی پیش‌بینی دیابت', 'explanation': 'از مواردی که مدل دیابت تشخیص داده، چند درصد واقعاً دارای دیابت بوده‌اند؟', 'value': '۶۴٫۶۴٪'},
-            {'label': 'میزان شناسایی افراد دارای دیابت', 'explanation': 'از افرادی که واقعاً دیابت داشته‌اند، مدل چند درصد را شناسایی کرده است؟', 'value': '۸۱٫۵۶٪'},
-            {'label': 'امتیاز تعادل تشخیص', 'explanation': 'این معیار میزان تعادل بین درستی پیش‌بینی دیابت و شناسایی افراد دارای دیابت را نشان می‌دهد.', 'value': '۷۲٫۱۲٪'},
-        ),
-        'matrix': (
-            {'label': 'واقعاً بدون دیابت', 'cells': (
-                {'value': '۱۶۸۶', 'description': 'تشخیص درست', 'kind': 'correct'},
-                {'value': '۷۱۴', 'description': 'هشدار اشتباه', 'kind': 'incorrect'},
-            )},
-            {'label': 'واقعاً دارای دیابت', 'cells': (
-                {'value': '۲۹۵', 'description': 'مورد شناسایی‌نشده', 'kind': 'incorrect'},
-                {'value': '۱۳۰۵', 'description': 'تشخیص درست', 'kind': 'correct'},
             )},
         ),
     },
@@ -106,7 +87,7 @@ SUBSET_STATISTICS = (
 )
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=2)
 def load_diabetes_model(model_id):
     model_config = DIABETES_MODELS.get(model_id)
     if model_config is None:
@@ -139,7 +120,12 @@ def diabetes(request):
         values = {name: form.cleaned_data[name] for name in DIABETES_FEATURE_NAMES}
         input_data = pd.DataFrame([values], columns=DIABETES_FEATURE_NAMES)
         try:
-            prediction = int(load_diabetes_model(selected_model_id).predict(input_data)[0])
+            model = load_diabetes_model(selected_model_id)
+            if selected_model_id == 'xgboost':
+                probability = model.predict_proba(input_data)[0, 1]
+                prediction = int(probability >= XGBOOST_DECISION_THRESHOLD)
+            else:
+                prediction = int(model.predict(input_data)[0])
         except Exception:
             error = f'بارگذاری یا اجرای «{DIABETES_MODELS[selected_model_id]["name"]}» ممکن نشد. لطفاً دوباره تلاش کنید.'
         else:
