@@ -17,6 +17,7 @@ DIABETES_FEATURE_NAMES = (
 
 DEFAULT_MODEL_ID = 'random_forest'
 XGBOOST_DECISION_THRESHOLD = 0.50
+XGBOOST_LOW_RISK_THRESHOLD = 0.42305
 DIABETES_MODELS = {
     'random_forest': {
         'name': 'Random Forest',
@@ -97,6 +98,7 @@ def load_diabetes_model(model_id):
 
 def diabetes(request):
     result = None
+    screening_message = None
     error = None
     form = DiabetesPredictionForm(request.POST if request.method == 'POST' else None)
     if request.method == 'POST':
@@ -124,6 +126,12 @@ def diabetes(request):
             if selected_model_id == 'xgboost':
                 probability = model.predict_proba(input_data)[0, 1]
                 prediction = int(probability >= XGBOOST_DECISION_THRESHOLD)
+                if probability < XGBOOST_LOW_RISK_THRESHOLD:
+                    screening_message = 'خطر غربالگری پایین است. این نتیجه نمی‌تواند ابتلا به دیابت را رد کند.'
+                elif probability < XGBOOST_DECISION_THRESHOLD:
+                    screening_message = 'خطر غربالگری متوسط است. انجام آزمایش تأییدی توصیه می‌شود.'
+                else:
+                    screening_message = 'خطر غربالگری بالا است. برای انجام آزمایش تأییدی به یک متخصص سلامت مراجعه کنید.'
             else:
                 prediction = int(model.predict(input_data)[0])
         except Exception:
@@ -148,6 +156,7 @@ def diabetes(request):
         {
             'form': form,
             'result': result,
+            'screening_message': screening_message,
             'error': error,
             'selected_model_id': selected_model_id,
             'model_reports': model_reports,

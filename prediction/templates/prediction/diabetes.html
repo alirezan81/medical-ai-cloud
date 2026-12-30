@@ -25,7 +25,12 @@
     {% if result %}
       <section class="result-card" aria-live="polite">
         <h2>نتیجه پیش‌بینی</h2>
+        {% if screening_message %}
+          <p>{{ screening_message }}</p>
+          <small>این نتیجه صرفاً برای غربالگری آموزشی است. این مدل نمی‌تواند دیابت را تشخیص دهد یا آن را رد کند.</small>
+        {% else %}
         <p>{{ result }}</p>
+        {% endif %}
         <small>این نتیجه فقط برای ورودی همین فرم است و با گزارش ارزیابی جداگانه تفاوت دارد.</small>
       </section>
     {% endif %}
